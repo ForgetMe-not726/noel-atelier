@@ -1,0 +1,4 @@
+node_modules/
+christmas-studio/scenery.js
+*.local
+.DS_Store
