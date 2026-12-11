@@ -13,8 +13,9 @@ function makeScore(){
  function stop(){notes.forEach(n=>{try{n.stop()}catch{}});notes=[]}
  async function play(){
   stop();await audio.resume();const now=audio.currentTime+.035;
-  // A rising music-box phrase resolves as the polar star lights up.
-  const phrase=[[.08,62],[.53,69],[1.04,74],[1.61,78],[2.12,76],[2.75,69],[3.22,71],[3.73,74],[4.23,78],[4.75,81],[5.28,86],[5.32,74],[6.40,69],[6.88,74]];
+  // F. Gruber, STILLE NACHT. Opening melody in C, two bars, played as
+  // music-box bells. Public-domain 1925 hymnal, hymnary.org/hymn/HCoB1925/102.
+  const phrase=[[0,67],[.93,69],[1.24,67],[1.86,64],[3.72,67],[4.65,69],[4.96,67],[5.58,64]];
   for(const [beat,key] of phrase){const start=now+beat,f=440*2**((key-69)/12);
    for(const [harmonic,level,tail] of [[1,.5,1.14],[2.99,.11,.42]]){const o=audio.createOscillator(),env=audio.createGain();o.frequency.value=f*harmonic;env.gain.setValueAtTime(.0001,start);env.gain.exponentialRampToValueAtTime(level,start+.012);env.gain.exponentialRampToValueAtTime(.0001,start+tail);o.connect(env);env.connect(gain);o.onended=()=>{o.disconnect();env.disconnect()};o.start(start);o.stop(start+tail);notes.push(o)}
   }
@@ -24,7 +25,8 @@ function makeScore(){
 export function filmStudio({stage,treeLayers,getTime,recipeLink,resize,ready,animation,drawSource,projectAt,look}){
  const dialog=byId('film-dialog'),portrait=byId('portrait'),frame=document.createElement('canvas'),tree=document.createElement('canvas');
  frame.id='storyframe';frame.width=tree.width=720;frame.height=tree.height=1280;
- const g=frame.getContext('2d'),ink=tree.getContext('2d'),W=720,H=1280;
+ const options={willReadFrequently:true};
+ const g=frame.getContext('2d',options),ink=tree.getContext('2d',options),W=720,H=1280;
  let start=0,elapsed=8,clock=0,score=null,sound=false,rec=null,stream=null,blob=null,kind='',restore=null,ticket=0,opening=null;
  const home=stage.parentNode,anchor=stage.nextSibling,status=byId('film-status'),record=byId('record'),share=byId('send-film');
  const codecs=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
@@ -32,14 +34,14 @@ export function filmStudio({stage,treeLayers,getTime,recipeLink,resize,ready,ani
  function lines(text,max){let out=[''];for(const ch of text){let i=out.length-1;if(g.measureText(out[i]+ch).width>max&&out[i])out.push(ch);else out[i]+=ch}return out}
  function caption(s,t){
   const wish=byId('wish-line').value.trim()||byId('wish-line').placeholder;
-  g.save();g.globalAlpha=ease((s-4.9)/1.1);g.textAlign='center';g.fillStyle=t.ice;g.shadowColor='#142924';g.shadowBlur=6;g.font='60px Keepsake, cursive';g.fillText('Merry Christmas',W/2,1071,W*.81);
+  g.save();g.globalAlpha=ease((s-4.9)/1.1);g.textAlign='center';g.fillStyle=t.ice;g.shadowColor='#142924';g.shadowBlur=6;g.font='69px Pinyon, cursive';g.fillText('Merry Christmas',W/2,1071,W*.81);
   g.font='30px SimSun,serif';g.fillText(document.querySelector('output').textContent,W/2,1120,W*.82);g.font='22px SimSun,serif';
   lines(wish.replace(/\s+/g,' '),W*.79).slice(0,3).forEach((s,i)=>g.fillText(s,W/2,1167+i*30));g.restore()
  }
  function paint(s){
   const tint=look(),rise=ease((s-.3)/4.5),moon=projectAt(0,4.55,0),foot=projectAt(0,0,0);
   const top=moon.y*H,bottom=foot.y*H,span=bottom-top,x=W*moon.x,front=bottom-rise*(span+75);
-  g.drawImage(byId('land'),0,0,W,H);g.fillStyle='rgba(4,19,21,'+(.50-.31*rise)+')';g.fillRect(0,0,W,H);
+  g.drawImage(byId('land'),0,0,W,H);g.fillStyle='rgba(3,12,30,'+(.50-.31*rise)+')';g.fillRect(0,0,W,H);
   ink.clearRect(0,0,W,H);for(const layer of treeLayers())ink.drawImage(layer,0,0,W,H);
   ink.globalCompositeOperation='destination-in';const mask=ink.createLinearGradient(0,front-18,0,front+54);mask.addColorStop(0,'transparent');mask.addColorStop(1,'white');ink.fillStyle=mask;ink.fillRect(0,0,W,H);ink.globalCompositeOperation='source-over';
   // A single meteor crosses the cold sky before the garland catches light.
@@ -57,8 +59,8 @@ export function filmStudio({stage,treeLayers,getTime,recipeLink,resize,ready,ani
     if(j===0){crownGlow(g,xx,yy,18,tint,s);const glow=g.createRadialGradient(xx,yy,0,xx,yy,26);glow.addColorStop(0,tint.mid+'cb');glow.addColorStop(1,'transparent');g.fillStyle=glow;g.fillRect(xx-26,yy-26,52,52)}
    }g.globalAlpha=1
   }
-  const dark=g.createLinearGradient(0,H*.71,0,H);dark.addColorStop(0,'transparent');dark.addColorStop(.7,'#102825d9');dark.addColorStop(1,'#102825');g.fillStyle=dark;g.fillRect(0,H*.71,W,H*.29);
-  g.textAlign='center';g.fillStyle='#e8dcc3';g.font='34px Instrument, Georgia';g.fillText('Noël Atelier',W/2,87);
+  const dark=g.createLinearGradient(0,H*.71,0,H);dark.addColorStop(0,'transparent');dark.addColorStop(.7,'#041024d9');dark.addColorStop(1,'#041024');g.fillStyle=dark;g.fillRect(0,H*.71,W,H*.29);
+  g.textAlign='center';g.fillStyle='#f1ddb4';g.font='34px Instrument, Georgia';g.fillText('Noël Atelier',W/2,87);
   g.strokeStyle='#dfc59977';g.lineWidth=1;g.beginPath();g.moveTo(W*.39,112);g.lineTo(W*.61,112);g.stroke();
   const burst=clamp(1-Math.abs(s-4.86)/.78);
   if(burst>0){g.save();g.translate(x,top);g.strokeStyle=tint.ice;for(let k=0;k<12;k++){g.rotate(Math.PI/6);g.globalAlpha=burst*.77;const reach=(1-burst)*76+24;g.beginPath();g.moveTo(0,-reach*.6);g.lineTo(0,-reach);g.stroke()}g.restore()}
@@ -78,7 +80,7 @@ export function filmStudio({stage,treeLayers,getTime,recipeLink,resize,ready,ani
  async function open(){
   if(dialog.open)return;
   clearShare();byId('recipe-url').hidden=true;status.textContent='';restore=animation(true);dialog.show();portrait.append(stage);stage.append(frame);
-  const pending=(async()=>{await waitFrame();resize();await Promise.all([ready(),document.fonts.ready]);drawSource()})();opening=pending;await pending;if(opening!==pending||!dialog.open)return;
+  const pending=(async()=>{await waitFrame();resize();await Promise.all([ready(),document.fonts.ready,document.fonts.load('69px Pinyon')]);drawSource()})();opening=pending;await pending;if(opening!==pending||!dialog.open)return;
   reset();if(matchMedia('(prefers-reduced-motion: reduce)').matches)start-=duration*1000;
   cancelAnimationFrame(clock);clock=requestAnimationFrame(tick);lock(false);
   if(!codec)status.textContent='此浏览器支持保存竖屏封面'
@@ -111,6 +113,3 @@ export function filmStudio({stage,treeLayers,getTime,recipeLink,resize,ready,ani
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec){abort();status.textContent='录制已中断，可重新保存短片'}});
  return {open,close};
 }
-
-
-

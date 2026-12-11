@@ -1,8 +1,11 @@
+import {aurora,haze} from './paper.js';
 import {mulberry32} from '../utils/random.js';
 
 const random=mulberry32(901),tau=Math.PI*2,count=600;
 const sparks=Array.from({length:500},()=>({u:random(),side:random()-.5,lift:random()-.5,seed:random()}));
-const floorDust=Array.from({length:1450},(_,i)=>({angle:random()*tau,r:[1.55,1.92,2.27][i%3]+(random()+random()-1)*.069,seed:random()}));
+const rings=[1.53,1.84,2.15,2.5,2.91,3.39];
+const floorDust=Array.from({length:2130},(_,i)=>({angle:random()*tau,ring:i%6,jitter:(random()+random()-1)*.045,seed:random()}));
+const reflections=Array.from({length:590},()=>({x:random()+random()-1,y:random()**1.7,p:random()*tau,s:random()}));
 const samples=Array.from({length:count+1},()=>({x:0,y:0,depth:0}));
 const screen={};
 const sparkleCache=new Map();
@@ -19,34 +22,55 @@ function jewel(look){
 }
 function stroke(ctx,path,color,width){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(path)}
 export function orbitSample(u,time,project,out){
- const r=.025+1.92*u**.87,a=u*tau*4.75-time*.54;
+ const r=.025+1.975*u**.88,a=u*tau*4.75-time*.54;
  const x=r*Math.cos(a),z=r*Math.sin(a);
- project(x,4.42-4.03*u,z,out);out.depth=x*.193+z*.981
+ project(x,4.42-4.21*u,z,out);out.depth=x*.193+z*.981
 }
-export function illuminateOrbit(g,back,w,h,time,look,project,growth){
- const unit=Math.max(.62,h/690),flare=jewel(look),front=new Path2D(),rear=new Path2D(),filament=new Path2D();
- back.clearRect(0,0,w,h);back.save();g.save();g.lineCap=back.lineCap='round';
- // Two irregular powdered tracks on the snow, with moving pools of reflected light.
- for(let j=0;j<3;j++){
-  const radius=1.55+.36*j;
+function lakeLight(back,w,h,time,look,project,unit,growth){
+ project(0,0,0,screen);
+ const x=screen.x,y=screen.y;
+ project(.981,0,-.193,screen);
+ // A shallower angle on the surface keeps all six wave crests in frame.
+ const horizontal=screen.x-x,vertical=Math.min((h-y)*.209,h*.030);
+ const light=Math.min(1,.28+growth*3);
+ back.save();back.globalCompositeOperation='lighter';
+ back.globalAlpha=light;
+ haze(back,x,y,horizontal*2.3,h*.037,look.mid+'66');
+ haze(back,x,y,horizontal*.8,h*.076,look.base+'63');
+ for(const p of reflections){
+  const v=p.y*(h-y),a=p.p+time*.74;
+  const px=x+horizontal*(p.x*(1.8-p.y*.63)+.071*Math.sin(14*p.y+a));
+  back.fillStyle=p.s>.65?look.ice:look.mid;
+  back.globalAlpha=light*(1-p.y)**1.7*(.04+.36*Math.cos(a)**4);
+  back.fillRect(px,y+v,(1+p.s*6)*unit,(.45+p.s*.72)*unit)
+ }
+ for(let j=0;j<rings.length;j++){
+  const radius=rings[j]+.023*Math.sin(time*.86-j*.75);
+  const cx=horizontal*radius,cy=vertical*radius;
+  back.globalAlpha=light*(1-j*.079);
+  const outline=new Path2D();outline.ellipse(x,y,cx,cy,0,0,tau);
+  stroke(back,outline,look.mid+'24',unit*(2.7-j*.15));
+  stroke(back,outline,look.ice+'51',.66*unit);
   for(let k=0;k<3;k++){
-   const arc=new Path2D(),offset=time*.22+k*tau/3+j*.72;
-   for(let n=0;n<34;n++){
-    const a=offset+n*.032,r=radius+.025*Math.sin(a*4+time*.34);
-    project(r*Math.cos(a),.018,r*Math.sin(a),screen);
-    if(n===0)arc.moveTo(screen.x,screen.y);else arc.lineTo(screen.x,screen.y)
-   }
-   stroke(back,arc,look.mid+'1c',3.9*unit);stroke(back,arc,look.ice+'64',.73*unit)
+   const arc=new Path2D(),angle=time*(.19+j*.012)+k*tau/3+j*.85;
+   arc.ellipse(x,y,cx,cy,0,angle,angle+.52+.21*Math.sin(time*.7+j));
+   stroke(back,arc,look.mid+'2e',3.8*unit);stroke(back,arc,look.ice+'ae',.92*unit)
   }
  }
  for(const p of floorDust){
-  const radius=p.r+.047*Math.sin(4*p.angle+time*.34),a=p.angle+time*.085;
-  project(radius*Math.cos(a),.015+Math.sin(p.angle*7)*.009,radius*Math.sin(a),screen);
-  const crest=(.5+.5*Math.cos(a*3-time*.74))**3;
-  back.fillStyle=p.seed>.70?look.ice:look.mid;back.globalAlpha=(.12+.56*crest)*(.32+.68*p.seed);
-  back.fillRect(screen.x,screen.y,(.5+p.seed*1.8)*unit,.65*unit)
+  const a=p.angle+time*.064,r=rings[p.ring]+p.jitter+.023*Math.sin(time*.86-p.ring*.75);
+  const crest=(.5+.5*Math.cos(a*3-time*.74-p.ring))**3;
+  back.fillStyle=p.seed>.70?look.ice:look.mid;
+  back.globalAlpha=light*(.14+.60*crest)*(.32+.68*p.seed);
+  back.fillRect(x+Math.cos(a)*horizontal*r,y+Math.sin(a)*vertical*r+p.jitter*unit*28,(.45+p.seed*1.75)*unit,.7*unit)
  }
- back.globalAlpha=1;
+ back.restore()
+}
+export function illuminateOrbit(g,back,w,h,time,look,project,growth,shore){
+ const unit=Math.min(1.55,Math.max(.60,Math.min(h,w*1.4)/670)),flare=jewel(look),front=new Path2D(),rear=new Path2D(),filament=new Path2D();
+ back.clearRect(0,0,w,h);back.save();g.save();g.lineCap=back.lineCap='round';
+ aurora(back,w,h,time,shore,look);
+ lakeLight(back,w,h,time,look,project,unit,growth);
  for(let i=0;i<=count;i++){
   const p=samples[i],u=i/count;orbitSample(u,time,project,p);
   if(!i||u<1-growth)continue;
@@ -60,8 +84,9 @@ export function illuminateOrbit(g,back,w,h,time,look,project,growth){
  tint.addColorStop(0,look.base);tint.addColorStop(.29,look.mid);tint.addColorStop(.48,look.ice);tint.addColorStop(.69,look.mid);tint.addColorStop(1,look.ice);
  stroke(back,rear,look.mid+'44',3*unit);stroke(back,rear,look.ice+'98',.78*unit);
  // Translucent outer fibres remain visible between the sharply lit moving heads.
- stroke(g,front,look.base+'1e',12*unit);stroke(g,front,look.mid+'42',5.5*unit);
- stroke(g,front,tint,1.65*unit);stroke(g,filament,look.mid+'9a',.78*unit);
+ stroke(g,front,look.base+'10',18*unit);stroke(g,front,look.base+'21',9*unit);
+ stroke(g,front,look.mid+'50',4*unit);
+ stroke(g,front,tint,1.42*unit);stroke(g,filament,look.mid+'9a',.67*unit);
  const phase=time*.104;
  for(const s of sparks){
   const u=(s.u+1-(phase*.19)%1)%1,p=samples[Math.round(u*count)];

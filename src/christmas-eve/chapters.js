@@ -1,4 +1,5 @@
-import {paintCover} from './cover.js';
+import {coverWeather} from './cover.js';
+import {mulberry32} from '../utils/random.js';
 const pages=[
  ['home','首页','Christmas Eve'],['tree','观树','The Christmas Tree'],['shape','树形','Silhouette'],
  ['palette','配色','Colour Study'],['ornaments','挂饰','The Ornaments'],['dedication','署名','Yours, Always'],
@@ -6,16 +7,23 @@ const pages=[
 ];
 export function navigateStudio({film,onPage}){
  const body=document.body,menu=document.getElementById('chapter-menu'),opener=document.getElementById('directory');
- const dust=document.querySelector('.cover-dust');
- for(let i=0;i<26;i++){
-  const spark=document.createElement('i');
-  spark.style.left=((i*61.74+4)%100)+'%';spark.style.top=((i*47.26+5)%100)+'%';
-  spark.style.animationDelay=-(i*.73)+'s';spark.style.animationDuration=(3.6+i%4)+'s';dust.append(spark)
+ const showCover=coverWeather();
+ const glitter=document.createElement('canvas');glitter.width=166;glitter.height=205;
+ const g=glitter.getContext('2d'),random=mulberry32(607);
+ for(let layer=0;layer<15;layer++){
+  const t=(layer+1)/15,r=t*73;
+  for(let i=0;i<48+t*192;i++){
+   const a=random()*Math.PI*2,dist=Math.sqrt(random());
+   const x=Math.cos(a)*dist*r,y=layer*11+22+r*(dist*.21+Math.sin(a)*.12);
+   g.fillStyle=random()>.82?'#fff2d8':'#eebfc889';const size=.9+random()**3*2.3;
+   g.fillRect(83+x,y,size,size)
+  }
  }
- const glitter=document.createElement('canvas');glitter.width=200;glitter.height=118;
- const g=glitter.getContext('2d');
- for(let i=1;i<=1800;i++){const u=Math.sqrt((i*.61803398875)%1),a=i*2.399963;
-  g.fillStyle=i%5?'#ebc8a69e':'#fff8e9';g.fillRect(100+45*u*Math.cos(a),8+93*u+5*u*Math.sin(a),.7+i%3*.3,1)}
+ g.fillStyle='#fff4cd';g.beginPath();
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,r=i%2?3:13;g.lineTo(83+Math.cos(a)*r,15+Math.sin(a)*r)
+ }
+ g.fill();
  const mini=document.createElement('i');mini.style.backgroundImage='url('+glitter.toDataURL()+')';document.querySelector('#forms button').prepend(mini);
  document.querySelectorAll('#forms button')[1].prepend(document.createElement('i')); const links=pages.map(([slug,name,en])=>{
   const a=document.createElement('a');a.href='#'+slug;a.append(document.createTextNode(name));
@@ -26,6 +34,7 @@ export function navigateStudio({film,onPage}){
   if(on)links.find(a=>a.hasAttribute('aria-current'))?.focus()
  }
  opener.onclick=()=>openMenu(menu.hidden);
+ document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!opener.contains(e.target)&&!menu.contains(e.target))openMenu(false)});
  menu.addEventListener('click',e=>{if(e.target.closest('a'))openMenu(false)});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){openMenu(false);opener.focus()}});
  let current=null;
@@ -44,15 +53,16 @@ export function navigateStudio({film,onPage}){
    const a=document.getElementById(selector),target=pages[(index+offset+pages.length)%pages.length];a.href='#'+target[0];a.textContent=offset<0?'← '+target[1]:target[1]+' →'
   }
   window.scrollTo(0,0);onPage(page);
-  if(page==='home')paintCover();
+  showCover(page==='home');
   if(page==='film')film.open();
   const main=document.querySelector('main');main.setAttribute('tabindex','-1');main.focus({preventScroll:true});
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const target=page==='film'?document.querySelector('.cinema'):page==='home'?document.querySelector('.cover-title'):page==='tree'?document.querySelector('.window'):document.querySelector('.desk');
-   target.animate([{opacity:.2,transform:'translateY(13px)'},{opacity:1,transform:'translateY(0)'}],{duration:460,easing:'cubic-bezier(.2,.75,.2,1)'})
+   const frames=page==='tree'?[{opacity:.18,clipPath:'inset(0 9% 0 9%)'},{opacity:1,clipPath:'inset(0)'}]:
+    page==='home'?[{opacity:.2,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0)'}]:
+    [{opacity:.15,translate:'0 14px'},{opacity:1,translate:'0 0'}];
+   target.animate(frames,{duration:page==='tree'?820:520,easing:'cubic-bezier(.18,.8,.18,1)'})
   }
  }
- new ResizeObserver(()=>{if(current==='home')paintCover()}).observe(document.getElementById('cover-page'));
  window.addEventListener('hashchange',route);route()
 }
-

@@ -1,57 +1,76 @@
 import {mulberry32} from '../utils/random.js';
-const gold='#c5ae7c';
-export function stationery(){
- const r=mulberry32(198),tile=document.createElement('canvas');tile.width=tile.height=256;
- const g=tile.getContext('2d');for(let i=0;i<19000;i++){g.fillStyle=r()<.5?'rgba(74,50,26,.20)':'rgba(255,255,255,.68)';let x=r()*256,y=r()*256;g.fillRect(x,y,.4+2*r(),.3+1.2*r())}
- document.body.style.setProperty('--fiber','url('+tile.toDataURL()+')');
- const s=document.querySelector('#sprig').getContext('2d');s.strokeStyle=gold;s.lineWidth=1.6;
- s.beginPath();s.moveTo(23,91);s.bezierCurveTo(80,95,155,68,252,18);s.stroke();
- for(const [x,y,turn,size] of [[65,90,-1,37],[100,80,-.7,50],[136,69,.42,44],[163,60,-.80,39],[194,47,.26,32]]){
-  s.save();s.translate(x,y);s.rotate(turn);s.scale(size,size);s.lineWidth=.034;
-  s.beginPath();s.moveTo(0,0);s.quadraticCurveTo(.3,.03,.38,-.22);s.quadraticCurveTo(.59,-.12,.67,-.32);s.quadraticCurveTo(.80,-.21,1,-.25);s.quadraticCurveTo(.86,-.02,.87,.10);s.quadraticCurveTo(.64,.07,.61,.25);s.quadraticCurveTo(.43,.13,.32,.22);s.quadraticCurveTo(.23,.05,0,0);s.stroke();
-  s.beginPath();s.moveTo(.05,0);s.quadraticCurveTo(.54,.02,.92,-.20);s.stroke();s.restore()
- }
- for(const [x,y] of [[123,79],[131,85],[114,87]]){s.beginPath();s.arc(x,y,4,0,Math.PI*2);s.stroke()}
-}function haze(g,x,y,rx,ry,color){g.save();g.translate(x,y);g.scale(rx,ry);let grd=g.createRadialGradient(0,0,0,0,0,1);grd.addColorStop(0,color);grd.addColorStop(1,'transparent');g.fillStyle=grd;g.fillRect(-1,-1,2,2);g.restore()}
-function northernLights(g,w,h,tint){
- // The lower edge of a curtain is thin and bright. The rays fade upwards.
- const veil=document.createElement('canvas');veil.width=520;veil.height=124;
- const ink=veil.getContext('2d');ink.scale(520/w,124/(h*.31));
- for(let layer=0;layer<2;layer++){
-  for(let i=0;i<=360;i++){
-   const u=i/360,x=u*w,wing=Math.min(1,Math.abs(u-.5)*3.3);
-   const wave=Math.sin(u*9.4+.2)+.38*Math.sin(u*22.3);
-   const y=h*(.106+wave*.045+layer*.026),len=h*(.08+.065*wing+.027*Math.cos(u*26));
-   const glow=ink.createLinearGradient(x,y-len,x,y+len*.12);
-   const c=layer?tint:'#63dcb8';glow.addColorStop(0,c+'00');glow.addColorStop(.68,c+'47');glow.addColorStop(.90,c+'bc');glow.addColorStop(1,c+'00');
-   ink.globalAlpha=(.13+.33*wing*wing)*(.72+.28*Math.cos(u*92+wave*4));ink.fillStyle=glow;
-   ink.beginPath();ink.moveTo(x,y+len*.12);ink.lineTo(x+len*.4,y-len);ink.lineTo(x+len*.4+w/285,y-len);ink.lineTo(x+w/285,y+len*.12);ink.fill()
+
+export function haze(g,x,y,rx,ry,color){
+ g.save();g.translate(x,y);g.scale(rx,ry);
+ const glow=g.createRadialGradient(0,0,0,0,0,1);
+ glow.addColorStop(0,color);glow.addColorStop(1,color.slice(0,7)+'00');
+ g.fillStyle=glow;g.fillRect(-1,-1,2,2);g.restore()
+}
+
+// Separate the sky, the thin band of mountains and the lake at the true
+// shoreline. This keeps cabins in proportion even in a 9:16 film.
+export function landscape(canvas,w,h,d,look,image,project){
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+ g.scale(d,d);
+ const base={};project(0,0,0,base);
+ const shore=Math.min(.695,base.y/h-.133)*h;
+ const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#020719');sky.addColorStop(.68,'#0b1f37');sky.addColorStop(1,'#010918');
+ g.fillStyle=sky;g.fillRect(0,0,w,h);
+ if(image.naturalWidth){
+  const W=image.naturalWidth,H=image.naturalHeight;
+  const ridge=Math.min(h*.21,Math.max(h*.081,w*.114));
+  const parts=[[0,.55,0,shore-ridge],[.55,.754,shore-ridge,shore],[.754,1,shore,h]];
+  for(const [a,b,top,bottom] of parts){
+   g.drawImage(image,0,H*a,W,H*(b-a),0,top,w,bottom-top+.45)
   }
  }
- g.save();g.globalCompositeOperation='screen';g.filter='blur('+Math.max(2,h*.006)+'px)';g.drawImage(veil,0,0,w,h*.31);g.restore()
+ const veil=g.createLinearGradient(0,0,0,h);
+ for(const [v,c] of [[0,'#01031d23'],[.47,'#02071816'],[.69,'#00051224'],[1,'#0105104a']])veil.addColorStop(v,c);
+ g.fillStyle=veil;g.fillRect(0,0,w,h);
+ const size=Math.min(w*.52,h*.42);
+ haze(g,w*.5,h*.46,size*.9,h*.50,look.base+'24');
+ haze(g,w*.5,base.y,size*1.15,h*.072,look.mid+'43');
+ haze(g,w*.5,base.y+1,size*.89,h*.033,'#010718da');
+ return shore
 }
-export function landscape(canvas,w,h,d=Math.min(1.6,devicePixelRatio),tint='#dc91ba'){
- const r=mulberry32(1968);canvas.width=w*d;canvas.height=h*d;const g=canvas.getContext('2d');g.scale(d,d);
- const sky=g.createLinearGradient(0,0,0,h);for(const [n,c] of [[0,'#080b1c'],[.38,'#10172c'],[.64,'#253446'],[.78,'#384c5b'],[1,'#788694']])sky.addColorStop(n,c);g.fillStyle=sky;g.fillRect(0,0,w,h);
- northernLights(g,w,h,tint);haze(g,w*.16,h*.52,w*.38,h*.21,'#ac927532');
- for(let i=0;i<60;i++){g.fillStyle='rgba(239,225,192,'+(.11+r()*.30)+')';g.fillRect(r()*w,r()*h*.36,.6+r(),.7)}
- g.save();g.filter='blur('+Math.max(1,h*.0035)+'px)';
- for(let row=0;row<2;row++){const floor=h*(.63+row*.06);for(let i=0;i<105;i++){const x=r()*w,hh=(.025+r()*.18)*h,ww=hh*(.14+r()*.07);g.fillStyle=row?'#31413e':'#495855';g.beginPath();g.moveTo(x,floor-hh);for(let j=1;j<=8;j++){const u=j/8;g.lineTo(x+ww*u,floor-hh*(1-u));g.lineTo(x+ww*u*.55,floor-hh*(1-u)-hh*.025)}g.lineTo(x-ww,floor);for(let j=7;j>=1;j--){const u=j/8;g.lineTo(x-ww*u*.56,floor-hh*(1-u));g.lineTo(x-ww*u,floor-hh*(1-u))}g.fill()}}
- for(const [u,v,z] of [[.14,.66,.072],[.21,.665,.045],[.86,.652,.052]]){const x=u*w,y=v*h,s=z*h;g.fillStyle='#3a403a';g.fillRect(x-s*.62,y-s*.74,s*1.28,s*.66);g.fillStyle='#534b40';g.fillRect(x+s*.24,y-s*1.24,s*.13,s*.33);g.fillStyle='#89918a';g.beginPath();g.moveTo(x-s*.75,y-s*.72);g.lineTo(x-s*.21,y-s*1.14);g.lineTo(x+s*.43,y-s*1.12);g.lineTo(x+s*.82,y-s*.72);g.fill();for(let k=0;k<3;k++){let px=x+s*(k*.34-.38),py=y-s*.47;g.fillStyle='#dbb47e';g.fillRect(px,py,s*.11,s*.20);g.fillStyle='#5c5040';g.fillRect(px+s*.047,py,s*.016,s*.20);g.fillRect(px,py+s*.095,s*.11,s*.016);haze(g,px,py,s*.30,s*.28,'#ffc37b46')}}
- g.restore();
- const drift=g.createLinearGradient(0,h*.62,0,h);drift.addColorStop(0,'#758680');drift.addColorStop(.45,'#acb8ae');drift.addColorStop(1,'#80918b');g.fillStyle=drift;g.beginPath();g.moveTo(0,h);for(let x=0;x<=w+4;x+=4)g.lineTo(x,h*(.672+.021*Math.sin(x/w*6.8)));g.lineTo(w,h);g.fill();
- for(let i=0;i<14;i++){const x=w*(.05+i*.074),y=h*(.70+.012*Math.sin(i*.9));g.fillStyle='#626c63';g.fillRect(x,y,h*.004,h*.027);if(i<13){g.strokeStyle='#748078';g.lineWidth=h*.002;g.beginPath();g.moveTo(x,y+h*.011);g.lineTo(x+w*.074,h*(.711+.012*Math.sin((i+1)*.9)));g.stroke()}}
- // Fir garland dips between fence posts, picking up the nearby window light.
- for(let j=0;j<13;j++){
-  const x=w*(.05+j*.074),y=h*(.706+.012*Math.sin(j*.9)),nx=x+w*.074,ny=h*(.706+.012*Math.sin((j+1)*.9));
-  g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+nx)/2,(y+ny)/2+h*.017,nx,ny);g.strokeStyle='#3e554d';g.lineWidth=Math.max(.9,h*.003);g.stroke();
-  for(let k=1;k<4;k++){const t=k/4,px=x+(nx-x)*t,py=y+(ny-y)*t+h*.034*t*(1-t);
-   haze(g,px,py,h*.0045,h*.0055,'#f2cf8d86');g.fillStyle='#dfc89b';g.fillRect(px,py,h*.0017,h*.0021)}
- } const dusk=g.createLinearGradient(0,h*.43,0,h);dusk.addColorStop(0,'#0e1a2b00');dusk.addColorStop(.47,'#0f2133a1');dusk.addColorStop(1,'#0c1b30cf');g.fillStyle=dusk;g.fillRect(0,h*.43,w,h*.57);
- haze(g,w*.50,h*.86,h*.39,h*.065,tint+'32');
- for(let i=0;i<8000;i++){let x=r()*w,y=h*(.70+r()*.30);g.fillStyle=r()<.55?'#24444010':'#fff4db25';g.fillRect(x,y,.4+r()*1.5,.4+r()*.7)}
+
+const random=mulberry32(5319);
+const mist=Array.from({length:2},(_,k)=>{
+ const strip=document.createElement('canvas');strip.width=480;strip.height=180;
+ const ink=strip.getContext('2d',{willReadFrequently:true});
+ for(let i=0;i<480;i++){
+  const t=i/480,y=109+22*Math.sin(t*5.3+2*k)+16*Math.sin(t*11+2*k)+4*Math.cos(31*t);
+  const color=k?'#a6ffe7':'#ca87ff';
+  const gradient=ink.createLinearGradient(i,y-123,i,y+17);
+  gradient.addColorStop(0,color+'00');gradient.addColorStop(.66,color+'33');
+  gradient.addColorStop(.86,color+'ae');gradient.addColorStop(1,color+'00');
+  ink.fillStyle=gradient;ink.globalAlpha=(.57+.38*random())*Math.sin(t*Math.PI)**.7;
+  ink.fillRect(i,0,1,180)
+ }
+ return strip
+});
+export function aurora(g,w,h,time,shore,look){
+ g.save();g.globalCompositeOperation='screen';
+ for(let i=0;i<2;i++){
+  g.save();
+  if(i){g.translate(w,0);g.scale(-1,1)}
+  const phase=time*.26+i*4,shift=w*(.058*Math.sin(phase)-.12);
+  const y=h*(-.089+.061*Math.cos(phase*.72));
+  const length=w*.58,depth=h*.59;
+  g.globalAlpha=.42+.13*Math.sin(phase);
+  g.drawImage(mist[i],shift,y,length,depth);
+  g.globalAlpha=.32+.1*Math.cos(phase*1.38);
+  haze(g,w*(.15+.035*Math.cos(phase)),h*.225,w*.235,h*.28,look.mid+'7e');
+  // Throw the drifting curtain onto the lake. Each slice has an independent
+  // phase and a shorter amplitude towards the distant shore.
+  const span=h-shore;
+  for(let n=0;n<22;n++){
+   const u=n/22,dx=w*u*(.012*Math.sin(n*2.31+time*1.3)+.011*Math.sin(n*.93-time*.75));
+   g.globalAlpha=(.09+.13*Math.cos(n*.85+time*.65)**2)*(.4+.6*u);
+   g.drawImage(mist[i],0,159-u*133,480,7,shift+dx,shore+u*span,length,span/22+.6)
+  }
+  g.restore()
+ }
+ g.restore()
 }
-export {haze};
-
-
-

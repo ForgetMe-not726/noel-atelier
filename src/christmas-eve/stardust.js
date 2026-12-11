@@ -5,22 +5,29 @@ import {mulberry32} from '../utils/random.js';
 // The clear spaces between tiers are as important as the density at their tips.
 function growLights(){
  const random=mulberry32(241210),points=[],seeds=[];
- for(let tier=0;tier<24;tier++){
-  const level=tier/24,rotation=random()*6.283,branches=Math.round(12-6*level);
+ for(let tier=0;tier<27;tier++){
+  const level=tier/27,rotation=random()*6.283,branches=Math.round(12-6*level);
   for(let j=0;j<branches;j++){
    const heading=rotation+(j+random()*.32)*6.283/branches;
-   const radius=1.79*(1-level)**.86*(.83+.22*random());
-   const base=.85+level*3.6+random()*.095,tilt=.21+random()*.19,bend=(random()-.5)*.36;
-   for(let k=0;k<Math.round(470*(1-level*.60));k++){
+   const radius=1.94*(1-level)**.876*(.85+.19*random());
+   const base=.62+level*3.88+random()*.093,tilt=.24+random()*.147,bend=(random()-.5)*.36;
+   for(let k=0;k<Math.round(520*(1-level*.60));k++){
     const f=random()**.74,side=random()>.5?1:-1,shoot=random(),fork=Math.round(f*17)/17;
     const along=radius*(fork*.91+shoot*.16*(1-fork));
     const across=side*radius*(.08+.20*Math.sin(fork*Math.PI))*(1-.55*fork)*shoot;
     const angle=heading+bend*f,x=along*Math.cos(angle)-across*Math.sin(angle),z=along*Math.sin(angle)+across*Math.cos(angle);
     const fluff=(random()+random()+random()-1.5)*(.025+.082*(1-level));
     const y=base-radius*tilt*Math.sin(fork*1.75)+radius*.12*fork**5+radius*(.065*shoot-.095*shoot*shoot)+fluff;
-    points.push(x+fluff*.57,y,z+fluff*.72);seeds.push(random(),random(),f)
+    points.push(x+fluff*.57,Math.max(.026+Math.abs(fluff)*.35,y),z+fluff*.72);seeds.push(random(),random(),f)
    }
   }
+ }
+ // Fine lower sprays curl inwards where the branches meet the lake.
+ for(let i=0;i<5100;i++){
+  const t=random()**.67,a=(i%23+random()*.8)*Math.PI*2/23;
+  const r=t*(1.55+.22*Math.sin(a*5)),y=.028+.42*(1-t)**1.25+random()*.15;
+  points.push(Math.cos(a)*r,y,Math.sin(a)*r);
+  seeds.push(random()*.99,random()*.85,t*.7)
  }
  return {points:new Float32Array(points),seeds:new Float32Array(seeds)}
 }
@@ -38,9 +45,9 @@ const vertex=`
   float wave=pow(.5+.5*cos(position.y*8.-seconds*1.45+length(position.xz)*3.+seed.y*.6),5.);
   float flicker=.5+.5*sin(seconds*(1.2+seed.x*2.)+seed.y*70.);
   flare=step(.988,seed.x)*(.28+.72*pow(flicker,4.));
-  float size=.88+seed.y*1.66+wave*.70+flare*7.;
+  float size=.77+seed.y*1.48+wave*.73+flare*6.4;
   gl_PointSize=clamp(scale*size*10./(-view.z),1.,38.);
-  intensity=(1.-smoothstep(cutoff-.10,cutoff+.06,position.y))*(.32+.48*nearSide)*(.48+seed.z*.53)*(.76+.75*wave+flare);
+  intensity=(1.-smoothstep(cutoff-.10,cutoff+.06,position.y))*(.26+.48*nearSide)*(.46+seed.z*.57)*(.76+.88*wave+flare);
   colour=clamp(seed.y*.77+wave*.38+flare*.55,0.,1.);
   if(solid>.5 && (seed.x<.975 || nearSide<.55)){gl_Position=vec4(2.,2.,2.,1.);}
  }`;
@@ -62,10 +69,18 @@ export function starField(camera,projector){
  const {points,seeds}=growLights(),scene=new T.Scene();
  const uniforms={cutoff:{value:5},seconds:{value:0},spin:{value:.28},scale:{value:1},solid:{value:0},
   velvet:{value:new T.Vector3()},silk:{value:new T.Vector3()},pearl:{value:new T.Vector3()}};
- let width,height,lastLook;
+ let width,height,ratio,lastLook;
+ const lastFrame=[];
  function useCanvas(){
   const replacement=document.createElement('canvas');replacement.id=canvas.id;replacement.setAttribute('aria-hidden','true');
-  canvas.replaceWith(replacement);canvas=replacement;renderer=null;ctx=canvas.getContext('2d')
+  canvas.replaceWith(replacement);canvas=replacement;renderer?.dispose();renderer=null;
+  ctx=canvas.getContext('2d',{willReadFrequently:true});
+  canvas.addEventListener('contextlost',event=>{event.preventDefault();recover()},{once:true})
+ }
+ function recover(){
+  useCanvas();
+  if(width&&height)resize(width,height,ratio);
+  if(lastFrame.length)draw(...lastFrame)
  }
  try{
   const context=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:false});
@@ -76,25 +91,27 @@ export function starField(camera,projector){
   const material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,transparent:true,depthTest:false,depthWrite:false});
   material.blending=T.CustomBlending;material.blendSrc=T.SrcAlphaFactor;material.blendDst=T.OneFactor;material.blendSrcAlpha=T.OneFactor;material.blendDstAlpha=T.OneFactor;
   scene.add(new T.Points(geometry,material));
+  canvas.addEventListener('webglcontextlost',recover,{once:true})
  }catch{useCanvas()}
  function resize(w,h,d){
-  width=w;height=h;project=projector(w,h);
-  if(renderer){renderer.setDrawingBufferSize(w,h,d);uniforms.scale.value=Math.max(.74,h/660)*d}
+  width=w;height=h;ratio=d;project=projector(w,h);
+  if(renderer){renderer.setDrawingBufferSize(w,h,d);uniforms.scale.value=Math.max(.68,Math.min(h,w*1.52)/665)*d}
   else{canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
  }
  function draw(time,solid,look,cutoff){
   if(!width||!height)return;
+  lastFrame[0]=time;lastFrame[1]=solid;lastFrame[2]=look;lastFrame[3]=cutoff;
   if(renderer){
    if(look!==lastLook){uniforms.velvet.value.fromArray(rgb(look.base));uniforms.silk.value.fromArray(rgb(look.mid));uniforms.pearl.value.fromArray(rgb(look.ice));lastLook=look}
    uniforms.solid.value=Number(solid);uniforms.seconds.value=time;uniforms.cutoff.value=cutoff;renderer.render(scene,camera);return
   }
   ctx.clearRect(0,0,width,height);const screen={},cs=Math.cos(time*.28),sn=Math.sin(time*.28);
   project(0,4.45,0,screen);const top=screen.y;project(0,.35,0,screen);
-  const scale=Math.max(.65,(screen.y-top)/570);
+  const scale=Math.max(.61,Math.min(screen.y-top,width*1.13)/595);
   ctx.globalCompositeOperation='lighter';
   for(let layer=0;layer<3;layer++){
    ctx.fillStyle=[look.base,look.mid,look.ice][layer];ctx.globalAlpha=[.32,.51,.83][layer];
-   for(let i=layer*3;i<points.length;i+=27){
+   for(let i=layer*3;i<points.length;i+=21){
     const x=points[i]*cs+points[i+2]*sn,z=points[i+2]*cs-points[i]*sn;
     if(points[i+1]>cutoff)continue;
     if(solid&&(seeds[i]<.958||x*.193+z*.981<0))continue;
